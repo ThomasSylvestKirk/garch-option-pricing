@@ -1,0 +1,75 @@
+# functions.py
+
+import pandas as pd
+import numpy as np
+
+
+def load_option_data(file_path, sheet_name=0):
+    """
+    Load the original option dataset from Excel.
+    No observations are removed.
+    """
+
+    df = pd.read_excel(
+        file_path,
+        sheet_name=sheet_name,
+        engine="openpyxl"
+    )
+
+    df.columns = df.columns.str.strip()
+
+    print("\nDATA LOADED")
+    print("-" * 40)
+    print(f"Observations: {len(df)}")
+    print("\nColumns:")
+    print(df.columns.tolist())
+
+    return df
+
+
+def prepare_option_data(df, columns):
+    """
+    Construct midpoint prices and bid-ask spreads.
+    Preserve the original observations.
+    """
+
+    df = df.copy()
+
+    bid_col = columns["bid"]
+    ask_col = columns["ask"]
+
+    df["Midpoint"] = (df[bid_col] + df[ask_col]) / 2
+
+    df["Spread"] = df[ask_col] - df[bid_col]
+
+    df["Relative_Spread"] = (
+        df["Spread"] / df["Midpoint"].replace(0, np.nan)
+    )
+
+    # Basic data diagnostics
+    df["Valid_Quote"] = (
+        df[bid_col].notna()
+        & df[ask_col].notna()
+        & (df[bid_col] >= 0)
+        & (df[ask_col] >= df[bid_col])
+    )
+
+    return df
+
+
+def calculate_trading_days(df):
+    """
+    Calculate the number of weekdays between Date and Maturitytime.
+    Excludes the valuation date and maturity date.
+    """
+    df = df.copy()
+
+    df["Date"] = pd.to_datetime(df["Date"])
+    df["Maturitytime"] = pd.to_datetime(df["Maturitytime"])
+
+    df["TradingDays"] = np.busday_count(
+        df["Date"].values.astype("datetime64[D]"),
+        df["Maturitytime"].values.astype("datetime64[D]")
+    )
+
+    return df
